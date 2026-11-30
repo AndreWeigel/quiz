@@ -8,7 +8,7 @@ const liveRoutes = require('./live');
 
 const VIEWS = path.join(__dirname, '..', 'views');
 
-const THEMES = ['gameshow', 'railway'];
+const THEMES = ['gameshow', 'railway', 'christmas'];
 
 // Round from the builder → { round } with a clean row, or { error } with the message to show.
 function cleanRound(r) {

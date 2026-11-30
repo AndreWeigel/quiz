@@ -215,6 +215,7 @@ test('theme: defaults to gameshow, PUT switches it, public view and live snapsho
     const put = (theme) => fetch(`${base}/api/admin/games/${g.id}`, { method: 'PUT', headers: { ...auth, ...json },
       body: JSON.stringify({ title: 'Rail', rounds: MIXED, theme }) });
     assert.equal((await put('disco')).status, 400);
+    assert.equal((await (await put('christmas')).json()).game.theme, 'christmas');
     assert.equal((await (await put('railway')).json()).game.theme, 'railway');
     assert.equal((await (await put(undefined)).json()).game.theme, 'railway'); // omitted = unchanged
     assert.equal((await (await fetch(`${base}/api/${g.slug}`)).json()).theme, 'railway');

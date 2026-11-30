@@ -21,7 +21,7 @@ const WORDS = { lock: 'Lock in', next: 'Next round', results: 'See results', joi
 let theme = 'gameshow';
 export const w = () => WORDS;
 export function applyTheme(t) {
-  theme = ['gameshow', 'railway'].includes(t) ? t : 'gameshow';
+  theme = ['gameshow', 'railway', 'christmas'].includes(t) ? t : 'gameshow';
   document.documentElement.dataset.theme = theme;
 }
 
@@ -62,9 +62,10 @@ export function countUp(node, to, prefix = '+') {
 
 // A perfect answer: a quick game-show burst. The finale (`big`): a long shower in either theme.
 export function confetti(n = 36, big = false) {
-  if (RM || (theme !== 'gameshow' && !big)) return;
+  if (RM || (theme === 'railway' && !big)) return;
   const box = el('div', 'confetti');
   const colors = theme === 'railway' ? ['#ffb020', '#f3ead7', '#1d4ed8', '#4ade80', '#ffffff']
+    : theme === 'christmas' ? ['#d62828', '#f5c542', '#ffffff', '#1f9d55', '#ffffff']
     : ['#ffb020', '#ffd15c', '#22d3ee', '#c026d3', '#2563eb', '#14b8a6'];
   for (let i = 0; i < n; i++) {
     const p = el('i');
@@ -329,7 +330,7 @@ export function finalBoard(box, rows, verb = 'wins') {
   if (mi !== -1) box.appendChild(el('div', 'you' + (rank[mi] === 1 ? ' won' : ''),
     rank[mi] === 1 ? (verb === 'wins' ? 'You won!' : 'You’re on top!') : `You came ${ordinal(rank[mi])} of ${rows.length}`));
 
-  const podium = theme === 'gameshow' && rows.length >= 2;
+  const podium = theme !== 'railway' && rows.length >= 2;
   if (podium) {
     const pod = el('div', 'podium');
     for (const i of [1, 0, 2]) {
