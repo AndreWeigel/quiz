@@ -24,6 +24,7 @@
   .wrap.narrow { max-width: 820px; }
   h1 { font: 700 1.8rem/1.1 var(--display); letter-spacing: -.01em; margin: 32px 0 6px; }
   p.hint { color: var(--muted); font-size: .9rem; margin: 0 0 18px; }
+  img.qr { display: block; width: 160px; margin-top: 12px; border-radius: 8px; image-rendering: pixelated; }
   :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
   button { font-family: var(--mono); cursor: pointer; border-radius: 999px; border: 1px solid var(--border);
@@ -476,6 +477,7 @@ function renderEditor() {
           `<option value="${v}" ${(game.theme || 'gameshow') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <div class="f">Share link <small style="overflow-wrap:anywhere">${esc(location.origin)}/${esc(game.slug)}</small></div>
         <button class="sm" data-copy="${esc(game.slug)}">Copy link</button>
+        <img class="qr" id="qr" alt="QR code for the share link" title="Scan to play — right-click to save">
       </div>
     </aside>
     <section id="ed">${!r ? `<div class="card blank"><h3>No rounds yet</h3><p>Pick a question type to add the first round.</p>${addTypes()}</div>` : `
@@ -509,6 +511,7 @@ function renderEditor() {
         ${p ? `<div class="problem" id="problem">${ICON.warn}<span>This round ${esc(p)}.</span></div>` : ''}
       </div>`}
     </section></div>`;
+  qrInto($('qr'), `${location.origin}/${game.slug}`);
   renderSide();
 }
 // The "still needed" note under the selected round, kept current without a re-render.
@@ -531,6 +534,13 @@ async function openEditor(id) {
   const { sessions } = await (await fetch(`/api/admin/games/${id}/sessions`)).json();
   editing = { game: d.game, rounds: d.rounds, sessions, dirty: false, sel: 0 };
   render();
+}
+
+// GIF data URL, so the image can be saved or dragged into a chat as is
+async function qrInto(img, url) {
+  const { default: qrcode } = await import('https://cdn.jsdelivr.net/npm/qrcode-generator@2.0.4/dist/qrcode.mjs');
+  const q = qrcode(0, 'M'); q.addData(url); q.make();
+  img.src = q.createDataURL(8, 16);
 }
 
 function copyLink(slug) {

@@ -277,6 +277,7 @@ body.stage:not(.host) #action[hidden] ~ .sheet { --sb: 16px; } /* live players h
 .names { display: flex; flex-wrap: wrap; gap: 6px; }
 .names span { font: 600 .85rem var(--body); padding: 4px 11px; border-radius: 999px; border: 1px solid var(--line); background: rgba(255,255,255,.05); }
 .joinurl { font: 700 1.25rem var(--display); color: var(--amber); overflow-wrap: anywhere; }
+.sheet img.qr { display: block; width: min(220px, 100%); margin: 10px auto 4px; border-radius: 8px; image-rendering: pixelated; }
 .pin { display: flex; align-items: center; gap: 5px; pointer-events: none; } /* MapLibre owns the inline transform; the dot is centred via the marker's offset */
 .pin .dot { width: 12px; height: 12px; border-radius: 50%; background: #fff; border: 2px solid var(--bg); box-shadow: 0 0 0 1px rgba(255,255,255,.4); }
 .pin.mine .dot { background: var(--amber); }
