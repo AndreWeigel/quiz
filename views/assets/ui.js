@@ -23,6 +23,23 @@ export const w = () => WORDS;
 export function applyTheme(t) {
   theme = ['gameshow', 'railway', 'christmas'].includes(t) ? t : 'gameshow';
   document.documentElement.dataset.theme = theme;
+  if (theme === 'christmas' && !RM && !document.querySelector('.snow')) snow();
+}
+
+// Three depths of flakes, each with its own spot, size, speed and sway, so no pattern repeats.
+// Far: small, slow, faint. Near: few, big, fast, soft-focus.
+function snow() {
+  const box = el('div', 'snow');
+  const r = (a, b) => a + Math.random() * (b - a);
+  for (const [n, size, dur, op, blur] of [[55, [1.5, 2.5], [16, 26], [0.35, 0.6], 0], [30, [3, 4.5], [10, 15], [0.6, 0.85], 0.4], [10, [6, 9], [6, 9], [0.7, 0.9], 1.5]]) {
+    for (let i = 0; i < n; i++) {
+      const f = el('i'), d = r(...dur), s = r(...size);
+      f.style.cssText = `left:${r(-2, 100)}%;width:${s}px;height:${s}px;opacity:${r(...op)};filter:blur(${blur}px);`
+        + `animation-duration:${d}s,${r(3, 7)}s;animation-delay:${-r(0, d)}s,${-r(0, 7)}s;--dx:${r(8, 30)}px`;
+      box.appendChild(f);
+    }
+  }
+  document.body.appendChild(box);
 }
 
 // 100 → perfect, a decent near-miss → close, the rest → wrong.
