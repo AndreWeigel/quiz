@@ -78,6 +78,15 @@ body.loc .maplibregl-canvas-container.maplibregl-interactive {
   background: rgba(0,0,0,.92); cursor: zoom-out; }
 .qbig img { max-width: 100%; max-height: 100%; object-fit: contain; border-radius: 8px; }
 @media (max-height: 720px) { .qimg { max-height: 22vh; } }
+/* location rounds: the globe is where you answer, so the picture is a thumbnail (tap for full screen),
+   beside the question on wide screens */
+body.loc .qimg { max-height: min(14vh, 120px); align-self: flex-start; }
+@media (min-width: 700px) {
+  body.loc .top:has(.qimg:not([hidden])) { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; align-items: start; }
+  body.loc .top .hud, body.loc .top .bar { grid-column: 1 / -1; }
+  body.loc .top .hint { justify-self: start; }
+  body.loc .qimg { grid-column: 2; grid-row: 3 / span 2; max-width: 220px; }
+}
 .top .hint { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; font: 700 .68rem var(--mono);
   letter-spacing: .12em; text-transform: uppercase; color: #0b0f1f; background: var(--cyan); padding: 3px 10px; border-radius: 999px; }
 .top .hint:empty { display: none; }
