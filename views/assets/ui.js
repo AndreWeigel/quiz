@@ -285,7 +285,25 @@ export function revealExtras(panel, src, alt, story) {
   panel.append(main, extra);
 }
 
+// Location rounds: a tab on the question card's bottom edge folds it to one line so the globe shows.
+// Every new question starts unfolded (qImage runs on each one).
+const fold = topCard && topCard.appendChild(el('button', 'qfold'));
+const setFold = (on) => {
+  topCard.classList.toggle('min', on);
+  fold.setAttribute('aria-expanded', String(!on));
+  fold.setAttribute('aria-label', on ? 'Show the whole question' : 'Hide the question');
+};
+if (fold) {
+  fold.type = 'button';
+  fold.innerHTML = '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15l6-6 6 6"/></svg>';
+  fold.onclick = () => setFold(!topCard.classList.contains('min'));
+  setFold(false);
+}
+let qKey;
+
 export function qImage(img, round) {
+  const key = round ? `${round.ord}|${round.question}` : null;
+  if (fold && key !== qKey) { qKey = key; setFold(false); }
   const src = round && round.qphoto ? `/uploads/${round.qphoto}` : null;
   zoomable(img);
   if (!src) { img.hidden = true; img.removeAttribute('src'); document.querySelector('.qbig')?.remove(); return; }

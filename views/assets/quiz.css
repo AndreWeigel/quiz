@@ -87,6 +87,16 @@ body.loc .qimg { max-height: min(14vh, 120px); align-self: flex-start; }
   body.loc .top .hint { justify-self: start; }
   body.loc .qimg { grid-column: 2; grid-row: 3 / span 2; max-width: 220px; }
 }
+/* the fold tab: location rounds only; folded = counter + the question on one line */
+.qfold { display: none; }
+body.loc .qfold { display: flex; align-items: center; justify-content: center; position: absolute; left: 50%; bottom: -15px;
+  transform: translateX(-50%); width: 56px; height: 28px; padding: 0; border-radius: 999px;
+  background: var(--panel); border: 1px solid var(--line); color: var(--muted); }
+body.loc .qfold::before { content: ''; position: absolute; inset: -10px -4px; } /* 48px tap area */
+body.loc .qfold svg { transition: transform .2s; }
+body.loc .top.min .qfold svg { transform: rotate(180deg); }
+body.loc .top.min .q { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 1rem; }
+body.loc .top.min .hint, body.loc .top.min .qimg { display: none; }
 .top .hint { display: inline-flex; align-self: flex-start; align-items: center; gap: 6px; font: 700 .68rem var(--mono);
   letter-spacing: .12em; text-transform: uppercase; color: #0b0f1f; background: var(--cyan); padding: 3px 10px; border-radius: 999px; }
 .top .hint:empty { display: none; }
