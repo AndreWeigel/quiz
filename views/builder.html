@@ -71,8 +71,8 @@
   .side { position: sticky; top: 84px; max-height: calc(100vh - 104px); display: flex; flex-direction: column; gap: 10px; }
   .side h2, .card h3 { font: 700 .72rem var(--mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 0; }
   .side h2 { display: flex; justify-content: space-between; padding: 0 4px; }
-  .rlist { list-style: none; margin: 0; padding: 2px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; }
-  .ri { display: flex; align-items: center; gap: 6px; min-height: 56px; padding: 6px 6px 6px 2px; cursor: pointer;
+  .rlist { list-style: none; margin: 0; padding: 2px; overflow-y: auto; display: flex; flex-direction: column; gap: 4px; position: relative; }
+  .ri { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 2px 4px 2px 2px; cursor: pointer;
     background: var(--panel); border: 1px solid var(--border); border-radius: 12px; position: relative;
     transition: transform .18s ease, border-color .15s, background .15s; }
   .ri:hover { border-color: rgba(34,211,238,.3); }
@@ -93,12 +93,20 @@
   .addtypes { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .addtypes button { border-radius: 10px; display: flex; align-items: center; gap: 8px; justify-content: flex-start; font-size: .78rem; padding: 6px 10px; }
   .addtypes button svg { color: var(--cyan); }
+  .addtypes.compact { grid-template-columns: repeat(5, 1fr); }
+  .addtypes.compact button { justify-content: center; padding: 6px; }
+  details.gs { padding: 0; }
+  details.gs summary { cursor: pointer; padding: 12px 16px; font: .78rem var(--mono); color: var(--muted); min-height: 44px; display: flex; align-items: center; }
+  details.gs[open] summary { padding-bottom: 6px; }
+  details.gs .in { padding: 0 16px 14px; }
 
   .card { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 20px 22px; }
   .card + .card { margin-top: 14px; }
   .card h3 { margin-bottom: 12px; }
   .rhead { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
-  .rhead .rn { font: 700 1.1rem var(--display); }
+  .rhead .rn { font: 700 1.1rem var(--display); min-width: 6.5em; text-align: center; }
+  .rhead .nav { border: 1px solid var(--border); border-radius: 10px; }
+  .rhead .nav:disabled { opacity: .3; }
   .rhead .sp { flex: 1; }
   .f { display: flex; flex-direction: column; gap: 5px; margin: 0 0 12px; font: 600 .78rem var(--body); color: var(--muted); min-width: 0; }
   .f:last-child { margin-bottom: 0; }
@@ -277,6 +285,8 @@ const ICON = {
   grip: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>',
   trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
   x: svg('<path d="M6 6l12 12M18 6L6 18"/>'),
+  prev: svg('<path d="M15 6l-6 6 6 6"/>', 2.5),
+  next: svg('<path d="M9 6l6 6-6 6"/>', 2.5),
   location: svg('<path d="M12 21s-7-6.2-7-11a7 7 0 1114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/>'),
   text: svg('<path d="M4 7V5h16v2M12 5v14M9 19h6"/>'),
   choice: svg('<path d="M10 6h10M10 12h10M10 18h10"/><circle cx="5" cy="6" r="1.5"/><circle cx="5" cy="12" r="1.5"/><circle cx="5" cy="18" r="1.5"/>'),
@@ -422,8 +432,8 @@ const sideItem = (r, i) => {
     <button class="icon danger del" data-delround="${i}" aria-label="Delete round ${i + 1}">${ICON.trash}</button>
   </li>`;
 };
-const addTypes = () => `<div class="addtypes">${Object.entries(TYPE_LABELS).map(([t, l]) =>
-  `<button data-add="${t}">${ICON[t]}${l}</button>`).join('')}</div>`;
+const addTypes = (compact) => `<div class="addtypes ${compact ? 'compact' : ''}">${Object.entries(TYPE_LABELS).map(([t, l]) =>
+  compact ? `<button data-add="${t}" aria-label="Add ${l} round" title="${l}">${ICON[t]}</button>` : `<button data-add="${t}">${ICON[t]}${l}</button>`).join('')}</div>`;
 const renderSide = () => { $('rlist').innerHTML = editing.rounds.map(sideItem).join(''); $('rcount').textContent = editing.rounds.length; };
 
 function render() {
@@ -467,23 +477,26 @@ function renderEditor() {
   editing.sel = Math.min(Math.max(editing.sel ?? 0, 0), rounds.length - 1);
   const i = editing.sel, r = rounds[i];
   const p = r ? problem(r) : '';
+  const listTop = $('rlist')?.scrollTop || 0, gsOpen = !!$('gs')?.open;
   $('main').innerHTML = `<div class="editor">
     <aside class="side">
       <h2><span>Rounds</span><span id="rcount"></span></h2>
       <ol class="rlist" id="rlist" aria-label="Rounds"></ol>
-      <div class="addbox"><div class="lbl">+ Add a round</div>${addTypes()}</div>
-      <div class="card" style="padding:14px 16px">
+      <div class="addbox"><div class="lbl">+ Add a round</div>${addTypes(true)}</div>
+      <details class="card gs" id="gs" ${gsOpen ? 'open' : ''}><summary>Theme · share link · QR</summary><div class="in">
         <label class="f">Theme <select id="theme">${Object.entries(THEMES).map(([v, l]) =>
           `<option value="${v}" ${(game.theme || 'gameshow') === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <div class="f">Share link <small style="overflow-wrap:anywhere">${esc(location.origin)}/${esc(game.slug)}</small></div>
         <button class="sm" data-copy="${esc(game.slug)}">Copy link</button>
         <img class="qr" id="qr" alt="QR code for the share link" title="Scan to play — right-click to save">
-      </div>
+      </div></details>
     </aside>
     <section id="ed">${!r ? `<div class="card blank"><h3>No rounds yet</h3><p>Pick a question type to add the first round.</p>${addTypes()}</div>` : `
       <div class="card">
         <div class="rhead">
+          <button class="icon nav" data-go="-1" aria-label="Previous round" ${i ? '' : 'disabled'}>${ICON.prev}</button>
           <span class="rn">Round ${i + 1}<span style="color:var(--muted);font-weight:500"> / ${rounds.length}</span></span>
+          <button class="icon nav" data-go="1" aria-label="Next round" ${i < rounds.length - 1 ? '' : 'disabled'}>${ICON.next}</button>
           <span class="sp"></span>
           <select data-type="${i}" aria-label="Question type">${Object.entries(TYPE_LABELS).map(([v, l]) =>
             `<option value="${v}" ${typeOf(r) === v ? 'selected' : ''}>${l}</option>`).join('')}</select>
@@ -513,6 +526,11 @@ function renderEditor() {
     </section></div>`;
   qrInto($('qr'), `${location.origin}/${game.slug}`);
   renderSide();
+  // Re-rendering resets the list's scroll: put it back, then make sure the open round is in view.
+  const list = $('rlist'), li = list.children[i];
+  list.scrollTop = listTop;
+  if (li && (li.offsetTop < list.scrollTop || li.offsetTop + li.offsetHeight > list.scrollTop + list.clientHeight))
+    list.scrollTop = li.offsetTop - (list.clientHeight - li.offsetHeight) / 2;
 }
 // The "still needed" note under the selected round, kept current without a re-render.
 function refreshProblem() {
@@ -737,6 +755,8 @@ main.addEventListener('click', async (e) => {
     return loadList();
   }
   if (!editing) return;
+  const go = btn('go');
+  if (go !== undefined) { select(editing.sel + +go); return document.querySelector(`[data-go="${go}"]`)?.focus(); }
   const add = btn('add');
   if (add) return addRound(add);
   const delround = btn('delround');
