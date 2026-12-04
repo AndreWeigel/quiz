@@ -335,6 +335,11 @@ body.stage:not(.host) #action[hidden] ~ .sheet { --sb: 16px; } /* live players h
 #host.all .count b { color: var(--good); }
 #host.all #next { animation: ready 1.6s ease-in-out infinite; }
 @keyframes ready { 50% { box-shadow: 0 0 0 6px rgba(255,176,32,.22), 0 0 26px rgba(255,176,32,.55); } }
+#host .rv { display: flex; align-items: center; gap: 8px; }
+#host .rv span { flex: 1; text-align: center; font: 700 .9rem var(--mono); }
+#host .rv button { min-width: 48px; height: 44px; }
+#host .rv button:disabled { opacity: .3; }
+.ov #review { margin-top: 4px; }
 #host #end { align-self: flex-start; border-color: rgba(248,113,113,.5); color: var(--bad); background: transparent; }
 body.host #answer { left: auto; right: 14px; transform: none; bottom: 14px; width: min(880px, calc(100vw - 372px)); }
 @media (min-width: 1100px) {

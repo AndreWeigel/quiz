@@ -56,13 +56,32 @@
     background-position: right 14px center, right 9px center; background-size: 5px 5px; background-repeat: no-repeat; }
 
   /* games list */
-  .game { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; background: var(--panel);
-    border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; margin-bottom: 10px; }
-  .game .t { font: 700 1.05rem var(--display); flex: 1; min-width: 140px; }
-  .game .meta { font: .75rem var(--mono); color: var(--muted); }
-  .game .sessions { flex-basis: 100%; font: .75rem var(--mono); color: var(--muted); }
-  .game .sessions a { color: var(--cyan); text-decoration: none; }
-  .game .sessions .fin { opacity: .6; }
+  .game { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 16px 18px; margin-bottom: 12px; }
+  .game .head { display: flex; gap: 14px; align-items: center; }
+  .game .info { flex: 1; min-width: 0; }
+  .game .t { font: 700 1.15rem/1.25 var(--display); margin: 0; }
+  .game .meta { font: .8rem var(--mono); color: var(--muted); margin-top: 4px; }
+  .game .acts { display: flex; gap: 8px; align-items: center; flex: none; }
+  .game .acts .danger { margin-left: 6px; padding-left: 8px; border-left: 1px solid var(--border); border-radius: 0 10px 10px 0; }
+  .sess { list-style: none; margin: 14px 0 0; padding: 10px 0 0; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 2px; }
+  .sess li, .sess summary { display: flex; align-items: center; gap: 10px; min-height: 40px; font: .78rem var(--mono); color: var(--muted); }
+  .sess summary { cursor: pointer; color: var(--cyan); min-height: 36px; }
+  .sess details > ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+  .sess .pill { flex: none; font: 700 .72rem var(--mono); letter-spacing: .1em; text-transform: uppercase; padding: 3px 9px;
+    border-radius: 999px; border: 1px solid var(--border); }
+  .sess .pill.live { color: var(--green); border-color: rgba(74,222,128,.5); background: rgba(74,222,128,.08); }
+  .sess .d { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .nb { white-space: nowrap; }
+  .sess .win { color: var(--amber); display: inline-flex; align-items: center; gap: 4px; vertical-align: -3px; }
+  .sess a { flex: none; color: var(--text); text-decoration: none; border: 1px solid var(--border); border-radius: 999px; padding: 6px 14px; }
+  .sess a:hover { border-color: rgba(34,211,238,.45); }
+  .sess a.live { border-color: rgba(74,222,128,.5); }
+  @media (pointer: coarse) { button.sm, .sess a { min-height: 44px; display: inline-flex; align-items: center; } }
+  @media (max-width: 640px) {
+    .game .head { flex-direction: column; align-items: stretch; }
+    .game .acts .danger { margin-left: auto; border-left: 0; padding-left: 0; }
+    .sess .d { white-space: normal; overflow: visible; }
+  }
   .empty { color: var(--muted); font-style: italic; }
 
   /* editor: round list + the selected round */
@@ -201,13 +220,13 @@
       anyone who has it can play.</p>
   </div>
   <div class="bar">
-    <button id="new">+ New game</button>
+    <button id="new" class="primary">+ New game</button>
     <button id="back" hidden>← Games</button>
     <input type="text" class="gt" id="gtitle" aria-label="Game title" maxlength="120" hidden>
     <span id="status" role="status"></span>
     <button id="save" class="primary" hidden disabled>Save</button>
   </div>
-  <div id="main"></div>
+  <div id="main"><p class="empty">Loading games…</p></div>
 </div>
 <div id="mapmodal" hidden>
   <div id="pickmap"></div>
@@ -281,6 +300,7 @@ const svg = (d, w = 2) => `<svg width="18" height="18" viewBox="0 0 24 24" fill=
 const ICON = {
   map: svg('<path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/>'),
   ok: svg('<path d="M5 12l5 5L20 7"/>', 2.5),
+  trophy: svg('<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4"/>'),
   warn: svg('<path d="M12 3l10 18H2zM12 10v5M12 18h.01"/>'),
   grip: '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg>',
   trash: svg('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>'),
@@ -454,21 +474,39 @@ function touched() {
   renderSide();
 }
 
+const fmtDate = (iso) => new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+const LIVE_STATE = { lobby: () => 'waiting in the lobby', open: (s) => `round ${s.current_ord + 1} open`, revealed: (s) => `round ${s.current_ord + 1} revealed` };
+const sessionRow = (s) => {
+  const fin = s.state === 'finished';
+  const what = fin ? [fmtDate(s.created_at), plural(s.players, 'player')] : [LIVE_STATE[s.state](s), plural(s.players, 'player')];
+  return `<li><span class="pill ${fin ? '' : 'live'}">${fin ? 'Played' : 'Live'}</span>
+    <span class="d">${what.map((t) => `<span class="nb">${esc(t)}</span>`).join(' · ')}${s.winner ? ` · <span class="win nb">${ICON.trophy}${esc(s.winner.name)} · ${s.winner.total} pts</span>` : ''}</span>
+    <a href="/host/${esc(s.code)}" target="_blank" rel="noopener" class="${fin ? '' : 'live'}">${fin ? 'Results' : 'Host'}</a></li>`;
+};
+const SHOWN = 3; // sessions listed before the rest fold away
 function renderList() {
   setStatus('');
-  $('main').innerHTML = games.length ? games.map((g) => `
-    <div class="game">
-      <span class="t">${esc(g.title)}</span>
-      <span class="meta">${g.rounds} rounds · ${g.plays} plays · ${esc(THEMES[g.theme] || '')} · ${g.created_at.slice(0, 10)}</span>
-      <button class="sm" data-copy="${esc(g.slug)}">Copy link</button>
-      <button class="sm" data-live="${g.id}" ${g.rounds ? '' : 'disabled title="Add rounds first"'}>Go live</button>
-      <button class="sm" data-edit="${g.id}">Edit</button>
-      <button class="icon danger" data-del="${g.id}" aria-label="Delete game">${ICON.trash}</button>
-      ${(g.sessions || []).length ? `<div class="sessions">${g.sessions.map((s) => `
-        <span class="${s.state === 'finished' ? 'fin' : ''}">${s.state === 'finished' ? 'finished' : 'LIVE · ' + esc(s.state)} ·
-        ${s.players} player${s.players === 1 ? '' : 's'} · ${esc(s.created_at.slice(0, 10))} ·
-        <a href="/host/${esc(s.code)}" target="_blank" rel="noopener">host page</a></span>`).join('<br>')}</div>` : ''}
-    </div>`).join('')
+  $('main').innerHTML = games.length ? games.map((g) => {
+    const ss = g.sessions || [];
+    return `<div class="game">
+      <div class="head">
+        <div class="info">
+          <h2 class="t">${esc(g.title)}</h2>
+          <div class="meta">${[plural(g.rounds, 'round'), THEMES[g.theme] || '', plural(g.plays, 'solo play'), `created ${fmtDate(g.created_at)}`].filter(Boolean).map((t) => `<span class="nb">${esc(t)}</span>`).join(' · ')}</div>
+        </div>
+        <div class="acts">
+          <button class="sm" data-copy="${esc(g.slug)}" title="Link for playing solo, any time">Copy link</button>
+          <button class="sm" data-live="${g.id}" ${g.rounds ? 'title="Host it for everyone at once"' : 'disabled title="Add rounds first"'}>Go live</button>
+          <button class="sm" data-edit="${g.id}">Edit</button>
+          <button class="icon danger" data-del="${g.id}" aria-label="Delete game">${ICON.trash}</button>
+        </div>
+      </div>
+      ${ss.length ? `<ul class="sess">${ss.slice(0, SHOWN).map(sessionRow).join('')}
+        ${ss.length > SHOWN ? `<li style="display:block"><details><summary>${ss.length - SHOWN} older session${ss.length - SHOWN === 1 ? '' : 's'}</summary>
+          <ul>${ss.slice(SHOWN).map(sessionRow).join('')}</ul></details></li>` : ''}</ul>` : ''}
+    </div>`;
+  }).join('')
     : '<p class="empty">No games yet — press “+ New game”.</p>';
 }
 
@@ -561,10 +599,16 @@ async function qrInto(img, url) {
   img.src = q.createDataURL(8, 16);
 }
 
-function copyLink(slug) {
+function copyLink(slug, btn) {
   const url = `${location.origin}/${slug}`;
+  const done = () => {
+    setStatus('Link copied');
+    if (!btn) return;
+    btn.textContent = 'Copied ✓';
+    setTimeout(() => { btn.textContent = 'Copy link'; }, 1500);
+  };
   // clipboard API needs https; on plain http fall back to a copyable prompt
-  if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => setStatus('Link copied'));
+  if (navigator.clipboard) navigator.clipboard.writeText(url).then(done);
   else prompt('Copy the link:', url);
 }
 
@@ -736,7 +780,7 @@ main.addEventListener('keydown', (e) => {
 main.addEventListener('click', async (e) => {
   const btn = (a) => e.target.closest(`[data-${a}]`)?.dataset[a];
   const copy = btn('copy');
-  if (copy) return copyLink(copy);
+  if (copy) return copyLink(copy, e.target.closest('[data-copy]'));
   const edit = btn('edit');
   if (edit) return openEditor(edit);
   const live = btn('live');

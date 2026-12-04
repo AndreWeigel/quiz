@@ -26,6 +26,10 @@
   <div class="plist" id="plist"></div>
   <button id="next"></button>
   <button id="end">End session</button>
+  <div class="rv" id="rv" hidden>
+    <button id="rprev" aria-label="Previous round">◀</button><span id="rpos"></span><button id="rnext" aria-label="Next round">▶</button>
+  </div>
+  <button id="rboard" hidden>Back to scoreboard</button>
 </div>
 <div class="ov" id="nameov" hidden><div class="card">
   <h1 id="wtitle">Live</h1>
@@ -38,6 +42,8 @@
   <h1 id="endtitle"></h1>
   <p id="endsub">Final scoreboard</p>
   <div id="board"></div>
+  <button class="go" id="review" hidden>Review rounds</button>
+  <p class="err" id="reviewerr" hidden></p>
 </div></div>
 <div class="credit">Imagery © Esri &amp; contributors · MapLibre</div>
 <script type="module">
@@ -105,6 +111,7 @@ let sent = false;          // my current answer has been accepted by the server
 let pins = [];             // DOM markers on the reveal
 let pick = null;           // my typed / chosen / estimated answer on non-location rounds
 let themed = false;
+let review = null;         // host replaying a finished session: { ords, i }
 
 function setQ(question, hint = '', soft = false) {
   $('question').textContent = question;
@@ -307,7 +314,15 @@ function renderHost() {
   if (snap.state === 'revealed') label = snap.round.ord + 1 < snap.roundCount ? `Next round (${snap.round.ord + 2}/${snap.roundCount})` : 'Show final scoreboard';
   $('next').hidden = !label;
   $('next').textContent = label || '';
-  $('end').hidden = snap.state === 'finished';
+  $('end').hidden = snap.state === 'finished' || !!review;
+  $('review').hidden = snap.state !== 'finished';
+  $('rv').hidden = $('rboard').hidden = !review;
+  if (review) {
+    $('next').hidden = true;
+    $('rpos').textContent = `Round ${snap.round.ord + 1} of ${review.ords.length}`;
+    $('rprev').disabled = review.i === 0;
+    $('rnext').disabled = review.i === review.ords.length - 1;
+  }
 }
 
 function render() {
@@ -317,7 +332,7 @@ function render() {
   const total = myTotal();
   $('tot').textContent = HOST || total == null ? '' : `${total} PTS`;
   const roundChanged = snap.state !== shown.state || (snap.round && snap.round.ord !== shown.ord);
-  if (roundChanged && (snap.state === 'open' || snap.state === 'lobby' || snap.state === 'finished')) { clearGlobe(); sent = false; }
+  if (roundChanged && (snap.state === 'open' || snap.state === 'lobby' || snap.state === 'finished' || review)) { clearGlobe(); sent = false; }
   if (roundChanged) {
     // Phones: the name keyboard can leave the page scrolled / the canvas sized for the old viewport,
     // which shows the globe tiny or off in a corner until a reload. Re-settle both.
@@ -380,6 +395,29 @@ $('end').addEventListener('click', async () => {
   if (!confirm('End this session for everyone? The scoreboard shows what has been revealed so far.')) return;
   await hostAction('end');
 });
+// ---- review: step through a finished session's reveals ----
+async function showRound(ord) {
+  const resp = await fetch(`/api/admin/sessions/${code}/review/${ord}`);
+  if (!resp.ok) { $('reviewerr').textContent = resp.status === 404 ? 'No rounds were played.' : 'Could not load the round — try again'; $('reviewerr').hidden = false; return; }
+  const d = await resp.json();
+  review = { ords: d.review.ords, i: d.review.ords.indexOf(ord) };
+  snap = d; render();
+}
+const step = (by) => { if (review && review.ords[review.i + by] != null) showRound(review.ords[review.i + by]); };
+async function leaveReview() {
+  review = null;
+  snap = await (await api('/state')).json(); render();
+}
+$('review').addEventListener('click', () => showRound(0));
+$('rprev').addEventListener('click', () => step(-1));
+$('rnext').addEventListener('click', () => step(1));
+$('rboard').addEventListener('click', leaveReview);
+document.addEventListener('keydown', (e) => {
+  if (!review) return;
+  if (e.key === 'ArrowLeft') step(-1);
+  else if (e.key === 'ArrowRight') step(1);
+  else if (e.key === 'Escape') leaveReview();
+});
 $('copy').addEventListener('click', () => {
   const url = $('joinlink').value;
   if (navigator.clipboard) navigator.clipboard.writeText(url).then(() => { $('copy').textContent = 'Copied'; setTimeout(() => { $('copy').textContent = 'Copy'; }, 1500); });
@@ -391,7 +429,7 @@ let es = null;
 function connect() {
   if (es) es.close();
   es = new EventSource(`/live/api/${code}/events?token=${encodeURIComponent(token || '')}`);
-  es.addEventListener('state', (e) => { snap = JSON.parse(e.data); render(); });
+  es.addEventListener('state', (e) => { if (review) return; snap = JSON.parse(e.data); render(); }); // reviewing: the live state is just "finished"
   es.onerror = () => { $('hint').textContent = 'Reconnecting…'; };
 }
 // Back from a locked screen / another app: the old stream may be dead without an error. A fresh one sends the current state.

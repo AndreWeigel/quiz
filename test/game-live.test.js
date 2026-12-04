@@ -276,3 +276,24 @@ test('point round on the live reveal: truth.geometry is null and nearest is the 
     assert.deepEqual(snap.reveal.guesses[0].nearest, { lat: 12.5, lng: 34.5 });
   });
 });
+
+test('review: a finished session replays each played round as its reveal; sessions list names the winner', async () => {
+  await withServer(async ({ base, game }) => {
+    const { code } = await (await post(`${base}/api/admin/games/${game.id}/sessions`, undefined, auth)).json();
+    const fer = await (await post(`${base}/live/api/${code}/join`, { name: 'Fer' })).json();
+    await next(base, code); // round 1 open
+    assert.equal((await fetch(`${base}/api/admin/sessions/${code}/review/0`, { headers: auth })).status, 409); // still live
+    await post(`${base}/live/api/${code}/guess`, { token: fer.token, ord: 0, lat: 33.0106, lng: 91.6642 });
+    await post(`${base}/api/admin/sessions/${code}/end`, undefined, auth); // ended on round 1: round 2 never played
+    assert.equal((await fetch(`${base}/api/admin/sessions/${code}/review/0`)).status, 401);
+    const r = await (await fetch(`${base}/api/admin/sessions/${code}/review/0`, { headers: auth })).json();
+    assert.equal(r.state, 'revealed');
+    assert.deepEqual(r.review.ords, [0]);
+    assert.equal(r.reveal.guesses[0].name, 'Fer');
+    assert.equal(r.reveal.truth.answer, 'Tanggula');
+    assert.equal((await fetch(`${base}/api/admin/sessions/${code}/review/1`, { headers: auth })).status, 404);
+    const { sessions } = await (await fetch(`${base}/api/admin/games/${game.id}/sessions`, { headers: auth })).json();
+    assert.equal(sessions[0].winner.name, 'Fer');
+    assert.ok(sessions[0].winner.total > 0);
+  });
+});

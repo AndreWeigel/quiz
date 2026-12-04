@@ -44,6 +44,10 @@ function withYou(db, session, base, token) {
   return { ...base, you };
 }
 
+// Rounds a finished session got to; one ended early stops at the round it was on.
+const playedOrds = (db, s) => (s.current_ord == null ? []
+  : db.getGame(s.game_id).rounds.map((r) => r.ord).filter((o) => o <= s.current_ord).sort((a, b) => a - b));
+
 const snapshot = (db, session, token) => withYou(db, session, baseSnapshot(db, session), token);
 
 module.exports = function liveRoutes({ basicAuth, db, uploadsDir }) {
@@ -79,7 +83,11 @@ module.exports = function liveRoutes({ basicAuth, db, uploadsDir }) {
   });
   router.get('/api/admin/games/:id/sessions', basicAuth, (req, res) => {
     if (!db.getGame(+req.params.id)) return res.status(404).json({ error: 'no such game' });
-    res.json({ sessions: db.listSessions(+req.params.id) });
+    const g = db.getGame(+req.params.id);
+    res.json({ sessions: db.listSessions(g.game.id).map((s) => {
+      const top = s.state === 'finished' && s.players ? db.standings(s.id, revealedOrds(s, g.rounds))[0] : null;
+      return { ...s, winner: top && top.total ? { name: top.name, total: top.total } : null };
+    }) });
   });
   router.post('/api/admin/sessions/:code/next', basicAuth, (req, res) => {
     let s;
@@ -94,6 +102,15 @@ module.exports = function liveRoutes({ basicAuth, db, uploadsDir }) {
     if (!s) return res.status(404).json({ error: 'no such session' });
     broadcast(s.code);
     res.json(snapshot(db, s, null));
+  });
+  // A finished session's round, replayed as its reveal for the host. Standings run up to that round.
+  router.get('/api/admin/sessions/:code/review/:ord', basicAuth, (req, res) => {
+    const s = load(req, res); if (!s) return;
+    if (s.state !== 'finished') return res.status(409).json({ error: 'session not finished' });
+    const ords = playedOrds(db, s);
+    const ord = +req.params.ord;
+    if (!ords.includes(ord)) return res.status(404).json({ error: 'round not played' });
+    res.json({ ...snapshot(db, { ...s, state: 'revealed', current_ord: ord }, null), review: { ords } });
   });
   router.get('/host/:code', basicAuth, (req, res) => {
     if (!db.getSession(req.params.code)) return res.status(404).send('No such session.');

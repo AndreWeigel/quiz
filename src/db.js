@@ -238,7 +238,7 @@ function openGameDb(dbPath) {
     getSession,
     listSessions(gameId) {
       return db.prepare(`
-        SELECT s.code, s.state, s.current_ord, s.created_at, s.finished_at,
+        SELECT s.id, s.code, s.state, s.current_ord, s.created_at, s.finished_at,
           (SELECT COUNT(*) FROM session_players p WHERE p.session_id = s.id) AS players
         FROM sessions s WHERE s.game_id = ? ORDER BY s.id DESC
       `).all(gameId);
